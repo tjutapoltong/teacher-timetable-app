@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดตารางสอน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+        
+        .dragging {
+            opacity: 0.5;
+            transform: rotate(5deg);
+        }
+        
+        .drop-zone {
+            background-color: #f0fdf4 !important;
+            border: 2px dashed #22c55e !important;
+        }
+        
+        .course-box {
+            transition: all 0.3s ease;
+            cursor: grab;
+        }
+        
+        .course-box:active {
+            cursor: grabbing;
+        }
+        
+        .course-box.used {
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        
+        .timetable-cell {
+            min-height: 80px;
+            transition: all 0.2s ease;
+        }
+        
+        .timetable-cell:hover {
+            background-color: #f8fafc;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div id="notification" class="notification bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg">
+        <span id="notificationText"></span>
+    </div>
+
+    <header class="bg-white shadow-sm border-b-2 border-green-500">
+        <div class="max-w-7xl mx-auto px-4 py-6">
+            <h1 class="text-3xl font-bold text-gray-800 text-center mb-2">ระบบจัดตารางสอน</h1>
+            <div class="text-center">
+                <input type="text" id="schoolName" value="สาขาวิชา มหาวิทยาลัย" placeholder="คลิกเพื่อแก้ไขชื่อหน่วยงาน"
+                       class="text-lg text-gray-600 bg-transparent border-none text-center focus:outline-none focus:bg-white focus:border focus:border-green-300 focus:rounded px-2 py-1 hover:bg-gray-50 transition-colors cursor-pointer">
+            </div>
+        </div>
+    </header>
+
+    <nav class="bg-green-600 text-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex space-x-8">
+                <button onclick="showTab('timetable')" id="timetableTab" class="py-3 px-4 border-b-2 border-transparent hover:border-white transition-colors font-medium">
+                    ?? ตารางสอน
+                </button>
+                <button onclick="showTab('courses')" id="coursesTab" class="py-3 px-4 border-b-2 border-transparent hover:border-white transition-colors font-medium">
+                    ?? จัดการข้อมูลรายวิชา
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <div id="timetableContent" class="tab-content">
+            <div class="flex flex-col lg:flex-row gap-6">
+                <div class="flex-1">
+                    <div class="bg-white rounded-lg shadow-lg p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-semibold text-gray-800">ตารางสอนประจำสัปดาห์</h2>
+                            <div class="flex gap-2">
+                                <button onclick="showTimeSettings()" class="text-gray-500 hover:text-green-600 transition-colors" title="ตั้งค่าเวลา">
+                                    ??
+                                </button>
+                                <button onclick="clearTimetable()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-colors">
+                                    ล้างตารางสอน
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse" style="min-width: 1200px;">
+                                <thead>
+                                    <tr class="bg-green-50">
+                                        <th class="border border-gray-300 p-3 text-center font-semibold text-gray-700 w-24">วัน/เวลา</th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="1">
+                                            คาบ 1<br><span class="text-sm font-normal">08:00-08:50</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="2">
+                                            คาบ 2<br><span class="text-sm font-normal">08:50-09:40</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="3">
+                                            คาบ 3<br><span class="text-sm font-normal">09:40-10:30</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="4">
+                                            คาบ 4<br><span class="text-sm font-normal">10:30-11:20</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="5">
+                                            คาบ 5<br><span class="text-sm font-normal">11:20-12:10</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="6">
+                                            คาบ 6<br><span class="text-sm font-normal">12:10-13:00</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="7">
+                                            คาบ 7<br><span class="text-sm font-normal">13:00-13:50</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="8">
+                                            คาบ 8<br><span class="text-sm font-normal">13:50-14:40</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="9">
+                                            คาบ 9<br><span class="text-sm font-normal">14:40-15:30</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="10">
+                                            คาบ 10<br><span class="text-sm font-normal">15:30-16:20</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="11">
+                                            คาบ 11<br><span class="text-sm font-normal">16:20-17:10</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="12">
+                                            คาบ 12<br><span class="text-sm font-normal">17:10-18:00</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="13">
+                                            คาบ 13<br><span class="text-sm font-normal">18:00-18:50</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="14">
+                                            คาบ 14<br><span class="text-sm font-normal">18:50-19:40</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="15">
+                                            คาบ 15<br><span class="text-sm font-normal">19:40-20:30</span>
+                                        </th>
+                                        <th class="border border-gray-300 p-2 text-center font-semibold text-gray-700 period-header" data-period="16">
+                                            คาบ 16<br><span class="text-sm font-normal">20:30-21:20</span>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody id="timetableBody">
+                                    </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full lg:w-80">
+                    <div class="bg-white rounded-lg shadow-lg p-4">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">รายวิชาทั้งหมด</h3>
+                        <div id="courseBoxes" class="space-y-3" style="max-height: 80vh; overflow-y: auto;">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="coursesContent" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow-lg p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-semibold text-gray-800">จัดการข้อมูลรายวิชา</h2>
+                    <button onclick="showAddCourseModal()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors">
+                        ? เพิ่มข้อมูลรายวิชา
+                    </button>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse">
+                        <thead>
+                            <tr class="bg-green-50">
+                                <th class="border border-gray-300 p-3 text-left font-semibold text-gray-700">รหัสวิชา</th>
+                                <th class="border border-gray-300 p-3 text-left font-semibold text-gray-700">ชื่อวิชา</th>
+                                <th class="border border-gray-300 p-3 text-left font-semibold text-gray-700">สาขาวิชา</th>
+                                <th class="border border-gray-300 p-3 text-left font-semibold text-gray-700">อาจารย์ผู้สอน</th>
+                                <th class="border border-gray-300 p-3 text-left font-semibold text-gray-700">ห้องเรียน</th>
+                                <th class="border border-gray-300 p-3 text-center font-semibold text-gray-700">การจัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coursesTable">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="courseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 id="courseModalTitle" class="text-lg font-semibold text-gray-800 mb-4">เพิ่มข้อมูลรายวิชา</h3>
+            <form id="courseForm">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">รหัสวิชา</label>
+                        <input type="text" id="courseCode" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อวิชา</label>
+                        <input type="text" id="courseName" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">สาขาวิชา (แสดงแทนชั้นที่สอน)</label>
+                        <input type="text" id="courseGrade" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">อาจารย์ผู้สอน</label>
+                        <input type="text" id="courseTeacher" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">ห้องเรียน</label>
+                        <input type="text" id="courseRoom" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500" required>
+                    </div>
+                     <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">จำนวนคาบเริ่มต้น (สำหรับแนะนำ)</label>
+                        <input type="number" id="courseDefaultPeriods" min="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500" required>
+                    </div>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="submit" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg transition-colors">
+                        บันทึก
+                    </button>
+                    <button type="button" onclick="closeCourseModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-2 rounded-lg transition-colors">
+                        ยกเลิก
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="timeModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-2xl mx-4">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">ตั้งค่าเวลาคาบเรียน</h3>
+            <div id="timeSettings" class="space-y-3 max-h-96 overflow-y-auto">
+                </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="saveTimeSettings()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg transition-colors">
+                    บันทึก
+                </button>
+                <button onclick="closeTimeModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-2 rounded-lg transition-colors">
+                    ยกเลิก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="periodModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">เลือกจำนวนคาบเรียน</h3>
+            <div class="space-y-4">
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <div class="text-sm text-gray-600">วิชา: <span id="selectedCourse" class="font-semibold text-gray-800"></span></div>
+                    <div class="text-sm text-gray-600">วัน: <span id="selectedDay" class="font-semibold text-gray-800"></span></div>
+                    <div class="text-sm text-gray-600">เริ่มคาบที่: <span id="selectedPeriod" class="font-semibold text-gray-800"></span></div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">จำนวนคาบที่ต้องการ:</label>
+                    <select id="periodCount" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-green-500">
+                        </select>
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="addCourseToTimetable()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg transition-colors">
+                    เพิ่มในตาราง
+                </button>
+                <button onclick="closePeriodModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-2 rounded-lg transition-colors">
+                    ยกเลิก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">ยืนยันการดำเนินการ</h3>
+            <p id="confirmMessage" class="text-gray-600 mb-6"></p>
+            <div class="flex gap-3">
+                <button id="confirmYes" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg transition-colors">
+                    ยืนยัน
+                </button>
+                <button onclick="closeConfirmModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-2 rounded-lg transition-colors">
+                    ยกเลิก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let courses = [
+            // ===== ข้อมูลจาก Excel ที่ใส่เข้ามาใหม่ =====
+            {id: 1, code: 'EPHY622302', name: 'สื่อนวัตกรรมสำหรับครูฟิสิกส์', grade: 'ค.บ.ฟิสิกส์', teacher: 'ผศ.ลำพูน เหลายา', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4},
+            {id: 2, code: 'EPHY622307', name: 'กลศาสตร์ควอนตัมเบื้องต้น', grade: 'ค.บ.ฟิสิกส์', teacher: 'ผศ.ทศพล บุญประกอบ', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4},
+            {id: 3, code: 'EPHY622309', name: 'ฟิสิกส์สถานะของแข็งเบื้องต้น', grade: 'ค.บ.ฟิสิกส์', teacher: 'ดร.จุฑามาศ จำปาแถม', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4},
+            {id: 4, code: 'EPHY672102', name: 'ฟิสิกส์ 2', grade: 'ค.บ.ฟิสิกส์', teacher: 'ดร.ชูจิต สารมาศ', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 5},
+            {id: 5, code: 'EPHY672103', name: 'วิทยาศาสตร์โลก และอวกาศ', grade: 'ค.บ.ฟิสิกส์', teacher: 'ดร.กณิกนันต์ ศรีจรัชยา', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4},
+            {id: 6, code: 'EPHY672207', name: 'แม่เหล็กไฟฟ้า', grade: 'ค.บ.ฟิสิกส์', teacher: 'ผศ.ประยูร คงอินทร์', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 5},
+            {id: 7, code: 'EPHY672208', name: 'เทคโนโลยีพลังงาน', grade: 'ค.บ.ฟิสิกส์', teacher: 'ผศ.ลำพูน เหลายา', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4},
+            {id: 8, code: 'EPHY672209', name: 'วิทยาการคำนวณสำหรับฟิสิกส์', grade: 'ค.บ.ฟิสิกส์', teacher: 'ผศ.ทศพล บุญประกอบ', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 5},
+            {id: 9, code: '4003201', name: 'พลังงานและพลังงานทางเลือก', grade: 'วท.บ.ฟิสิกส์ศาสตร์', teacher: 'ผศ.ลำพูน เหลายา', room: 'วท.บ.ฟิสิกส์ศาสตร์', defaultPeriods: 5},
+            {id: 10, code: '4011105m', name: 'หลักฟิสิกส์', grade: 'วท.บ.ฟิสิกส์ประยุกต์', teacher: 'ผศ.ลำพูน เหลายา', room: 'วท.บ.ฟิสิกส์ประยุกต์', defaultPeriods: 5},
+            {id: 11, code: '4011105k', name: 'หลักฟิสิกส์', grade: 'วท.บ.ธุรกิจเกษตร', teacher: 'ผศ.ประยูร คงอินทร์', room: 'วท.บ.ธุรกิจเกษตร', defaultPeriods: 5},
+            {id: 12, code: '4011105x', name: 'หลักฟิสิกส์', grade: 'วท.บ.สาธารณสุขศาสตร์', teacher: 'ดร.จุฑามาศ จำปาแถม', room: 'วท.บ.สาธารณสุขศาสตร์', defaultPeriods: 4},
+            {id: 13, code: '4011105k', name: 'หลักฟิสิกส์', grade: 'วท.บ.สาธารณสุขศาสตร์', teacher: 'ดร.จุฑามาศ จำปาแถม', room: 'วท.บ.สาธารณสุขศาสตร์', defaultPeriods: 4},
+            {id: 14, code: '4011105k', name: 'หลักฟิสิกส์', grade: 'วท.บ.สาธารณสุขศาสตร์', teacher: 'ดร.กณิกนันต์ ศรีจรัชยา', room: 'วท.บ.สาธารณสุขศาสตร์', defaultPeriods: 4},
+            {id: 15, code: '4011147n', name: 'ฟิสิกส์สำหรับวิทยาศาสตร์สุขภาพ', grade: 'ส.บ.การส่งเสริมสุขภาพและผู้สูงอายุ', teacher: 'ดร.กณิกนันต์ ศรีจรัชยา', room: 'ส.บ.การส่งเสริมสุขภาพและผู้สูงอายุ', defaultPeriods: 4},
+            {id: 16, code: 'EEDU671801', name: 'SIL 1', grade: 'ค.บ.ฟิสิกส์', teacher: 'ดร.กณิกนันต์ ศรีจรัชยา', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4},
+            {id: 17, code: 'EEDU621007', name: 'Internship 2', grade: 'ค.บ.ฟิสิกส์', teacher: 'ผศ.ประยูร คงอินทร์', room: 'ค.บ.ฟิสิกส์', defaultPeriods: 4}
+        ];
+        
+        let timetable = {};
+        let currentEditingCourse = null;
+        let draggedCourse = null;
+        let nextCourseId = courses.length + 1;
+        
+        const days = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+        let periods = [
+            {period: 1, start: '08:00', end: '08:50'}, {period: 2, start: '08:50', end: '09:40'},
+            {period: 3, start: '09:40', end: '10:30'}, {period: 4, start: '10:30', end: '11:20'},
+            {period: 5, start: '11:20', end: '12:10'}, {period: 6, start: '12:10', end: '13:00'},
+            {period: 7, start: '13:00', end: '13:50'}, {period: 8, start: '13:50', end: '14:40'},
+            {period: 9, start: '14:40', end: '15:30'}, {period: 10, start: '15:30', end: '16:20'},
+            {period: 11, start: '16:20', end: '17:10'}, {period: 12, start: '17:10', end: '18:00'},
+            {period: 13, start: '18:00', end: '18:50'}, {period: 14, start: '18:50', end: '19:40'},
+            {period: 15, start: '19:40', end: '20:30'}, {period: 16, start: '20:30', end: '21:20'}
+        ];
+
+        // Initialize the application
+        function init() {
+            showTab('timetable');
+            generateTimetable();
+            renderCourses();
+            renderCourseBoxes();
+        }
+
+        // Tab management
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('border-white'));
+            
+            document.getElementById(tabName + 'Content').classList.remove('hidden');
+            document.getElementById(tabName + 'Tab').classList.add('border-white');
+        }
+
+        // Generate timetable grid
+        function generateTimetable() {
+            const tbody = document.getElementById('timetableBody');
+            tbody.innerHTML = '';
+            
+            days.forEach(day => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td class="border border-gray-300 p-3 bg-green-50 font-semibold text-center">${day}</td>`;
+                
+                periods.forEach(period => {
+                    const cell = document.createElement('td');
+                    cell.className = 'border border-gray-300 p-1 timetable-cell align-top';
+                    cell.dataset.day = day;
+                    cell.dataset.period = period.period;
+                    
+                    // Add drop event listeners
+                    cell.addEventListener('dragover', handleDragOver);
+                    cell.addEventListener('drop', handleDrop);
+                    cell.addEventListener('dragleave', handleDragLeave);
+                    
+                    row.appendChild(cell);
+                });
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        // Render course boxes
+        function renderCourseBoxes() {
+            const container = document.getElementById('courseBoxes');
+            container.innerHTML = '';
+            
+            courses.forEach(course => {
+                let isUsed = Object.values(timetable).some(day => Object.values(day).some(period => period.id === course.id));
+
+                const box = document.createElement('div');
+                box.className = `course-box bg-green-100 border border-green-300 rounded-lg p-3 ${isUsed ? 'used' : ''}`;
+                box.draggable = !isUsed;
+                box.dataset.courseId = course.id;
+                
+                box.innerHTML = `
+                    <div class="font-semibold text-gray-800">${course.name}</div>
+                    <div class="text-sm text-gray-600">${course.code}</div>
+                    <div class="text-sm text-gray-600">${course.teacher}</div>
+                    <div class="text-xs text-gray-500">${course.room}</div>
+                    ${isUsed ? `<div class="text-xs text-blue-600 mt-1 font-semibold">?? จัดในตารางแล้ว</div>` : ''}
+                `;
+                
+                if (!isUsed) {
+                    box.addEventListener('dragstart', handleDragStart);
+                    box.addEventListener('dragend', handleDragEnd);
+                }
+                
+                container.appendChild(box);
+            });
+        }
+
+        // Drag and drop handlers
+        function handleDragStart(e) {
+            draggedCourse = courses.find(c => c.id == e.target.closest('.course-box').dataset.courseId);
+            e.target.closest('.course-box').classList.add('dragging');
+        }
+
+        function handleDragEnd(e) {
+            e.target.closest('.course-box').classList.remove('dragging');
+            document.querySelectorAll('.drop-zone').forEach(cell => {
+                cell.classList.remove('drop-zone');
+            });
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            const cell = e.currentTarget;
+            if (cell.innerHTML.trim() === '') {
+                 cell.classList.add('drop-zone');
+            }
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drop-zone');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drop-zone');
+            
+            if (!draggedCourse) return;
+            
+            const day = e.currentTarget.dataset.day;
+            const period = parseInt(e.currentTarget.dataset.period);
+            
+            if (timetable[day] && timetable[day][period]) {
+                showNotification('ช่องนี้มีรายวิชาอยู่แล้ว!', 'error');
+                return;
+            }
+            
+            showPeriodSelectionModal(day, period, draggedCourse);
+        }
+
+        function showPeriodSelectionModal(day, startPeriod, course) {
+            const modal = document.getElementById('periodModal');
+            const daySpan = document.getElementById('selectedDay');
+            const periodSpan = document.getElementById('selectedPeriod');
+            const courseSpan = document.getElementById('selectedCourse');
+            const periodSelect = document.getElementById('periodCount');
+            
+            daySpan.textContent = day;
+            periodSpan.textContent = startPeriod;
+            courseSpan.textContent = course.name;
+            
+            let maxPeriods = 0;
+            for (let i = startPeriod; i <= 16; i++) {
+                if (timetable[day] && timetable[day][i]) {
+                    break;
+                }
+                maxPeriods++;
+            }
+            
+            periodSelect.innerHTML = '';
+            for (let i = 1; i <= maxPeriods; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i === 1 ? '1 คาบ' : `${i} คาบ (คาบ ${startPeriod}-${startPeriod + i - 1})`;
+                periodSelect.appendChild(option);
+            }
+
+            if(course.defaultPeriods && course.defaultPeriods <= maxPeriods) {
+                periodSelect.value = course.defaultPeriods;
+            }
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function addCourseToTimetable() {
+            const day = document.getElementById('selectedDay').textContent;
+            const startPeriod = parseInt(document.getElementById('selectedPeriod').textContent);
+            const periodCount = parseInt(document.getElementById('periodCount').value);
+            const course = draggedCourse;
+            
+            if (!timetable[day]) timetable[day] = {};
+            
+            for (let i = 0; i < periodCount; i++) {
+                const currentPeriod = startPeriod + i;
+                timetable[day][currentPeriod] = {
+                    ...course,
+                    periodCount: periodCount,
+                    startPeriod: startPeriod
+                };
+            }
+            
+            updateTimetableCellDisplay(day, startPeriod);
+            renderCourseBoxes();
+            closePeriodModal();
+            showNotification(`เพิ่มรายวิชา ${periodCount} คาบสำเร็จ!`, 'success');
+        }
+
+        function updateTimetableCellDisplay(day, startPeriod) {
+            if (!timetable[day] || !timetable[day][startPeriod]) return;
+            
+            const courseData = timetable[day][startPeriod];
+            const periodCount = courseData.periodCount;
+
+            const startCell = document.querySelector(`[data-day="${day}"][data-period="${startPeriod}"]`);
+            startCell.colSpan = periodCount;
+            startCell.innerHTML = `
+                <div class="bg-green-200 rounded p-2 h-full relative group" style="border: 2px solid #16a34a;">
+                    <div class="font-semibold text-sm">${courseData.name}</div>
+                    <div class="text-xs text-gray-600">${courseData.code}</div>
+                    <div class="text-xs text-gray-600">${courseData.teacher}</div>
+                    <div class="text-xs text-gray-600">${courseData.room}</div>
+                    ${periodCount > 1 ? `<div class="text-xs font-semibold text-green-700 mt-1">${periodCount} คาบ</div>` : ''}
+                    <button onclick="removeCourseFromTimetable('${day}', ${startPeriod})"
+                            class="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                        ?
+                    </button>
+                </div>
+            `;
+            
+            for (let i = 1; i < periodCount; i++) {
+                const cellToRemove = document.querySelector(`[data-day="${day}"][data-period="${startPeriod + i}"]`);
+                if(cellToRemove) cellToRemove.style.display = 'none';
+            }
+        }
+
+        function removeCourseFromTimetable(day, startPeriod) {
+            if (timetable[day] && timetable[day][startPeriod]) {
+                const periodCount = timetable[day][startPeriod].periodCount;
+                
+                for (let i = 0; i < periodCount; i++) {
+                    delete timetable[day][startPeriod + i];
+                }
+
+                const startCell = document.querySelector(`[data-day="${day}"][data-period="${startPeriod}"]`);
+                startCell.colSpan = 1;
+                startCell.innerHTML = '';
+
+                for (let i = 1; i < periodCount; i++) {
+                    const cellToShow = document.querySelector(`[data-day="${day}"][data-period="${startPeriod + i}"]`);
+                    if(cellToShow) cellToShow.style.display = '';
+                }
+
+                renderCourseBoxes();
+                showNotification('ลบรายวิชาออกจากตารางแล้ว', 'success');
+            }
+        }
+
+        function closePeriodModal() {
+            document.getElementById('periodModal').classList.add('hidden');
+            document.getElementById('periodModal').classList.remove('flex');
+        }
+
+        function clearTimetable() {
+            showConfirmModal('คุณต้องการล้างตารางสอนทั้งหมดใช่หรือไม่?', () => {
+                timetable = {};
+                generateTimetable(); // Re-generate to restore all cells
+                renderCourseBoxes();
+                showNotification('ล้างตารางสอนเรียบร้อยแล้ว', 'success');
+            });
+        }
+
+        // Course management
+        function renderCourses() {
+            const tbody = document.getElementById('coursesTable');
+            tbody.innerHTML = '';
+            
+            courses.forEach(course => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+                row.innerHTML = `
+                    <td class="border border-gray-300 p-3">${course.code}</td>
+                    <td class="border border-gray-300 p-3">${course.name}</td>
+                    <td class="border border-gray-300 p-3">${course.grade}</td>
+                    <td class="border border-gray-300 p-3">${course.teacher}</td>
+                    <td class="border border-gray-300 p-3">${course.room}</td>
+                    <td class="border border-gray-300 p-3 text-center">
+                        <button onclick="editCourse(${course.id})" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded mr-2 transition-colors">
+                            ?? แก้ไข
+                        </button>
+                        <button onclick="deleteCourse(${course.id})" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded transition-colors">
+                            ??? ลบ
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function showAddCourseModal() {
+            currentEditingCourse = null;
+            document.getElementById('courseModalTitle').textContent = 'เพิ่มข้อมูลรายวิชา';
+            document.getElementById('courseForm').reset();
+            document.getElementById('courseModal').classList.remove('hidden');
+            document.getElementById('courseModal').classList.add('flex');
+        }
+
+        function editCourse(courseId) {
+            currentEditingCourse = courses.find(c => c.id === courseId);
+            document.getElementById('courseModalTitle').textContent = 'แก้ไขข้อมูลรายวิชา';
+            
+            document.getElementById('courseCode').value = currentEditingCourse.code;
+            document.getElementById('courseName').value = currentEditingCourse.name;
+            document.getElementById('courseGrade').value = currentEditingCourse.grade;
+            document.getElementById('courseTeacher').value = currentEditingCourse.teacher;
+            document.getElementById('courseRoom').value = currentEditingCourse.room;
+            document.getElementById('courseDefaultPeriods').value = currentEditingCourse.defaultPeriods;
+            
+            document.getElementById('courseModal').classList.remove('hidden');
+            document.getElementById('courseModal').classList.add('flex');
+        }
+
+        function closeCourseModal() {
+            document.getElementById('courseModal').classList.add('hidden');
+            document.getElementById('courseModal').classList.remove('flex');
+        }
+
+        function deleteCourse(courseId) {
+            const course = courses.find(c => c.id === courseId);
+            showConfirmModal(`คุณต้องการลบวิชา "${course.name}" ใช่หรือไม่?`, () => {
+                courses = courses.filter(c => c.id !== courseId);
+                
+                Object.keys(timetable).forEach(day => {
+                    Object.keys(timetable[day]).forEach(period => {
+                        if (timetable[day][period].id === courseId) {
+                            removeCourseFromTimetable(day, timetable[day][period].startPeriod);
+                        }
+                    });
+                });
+                
+                renderCourses();
+                renderCourseBoxes();
+                showNotification('ลบข้อมูลเรียบร้อยแล้ว', 'success');
+            });
+        }
+
+        document.getElementById('courseForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const courseData = {
+                code: document.getElementById('courseCode').value,
+                name: document.getElementById('courseName').value,
+                grade: document.getElementById('courseGrade').value,
+                teacher: document.getElementById('courseTeacher').value,
+                room: document.getElementById('courseRoom').value,
+                defaultPeriods: parseInt(document.getElementById('courseDefaultPeriods').value) || 1
+            };
+            
+            if (currentEditingCourse) {
+                Object.assign(currentEditingCourse, courseData);
+                showNotification('แก้ไขข้อมูลสำเร็จ!', 'success');
+            } else {
+                courseData.id = nextCourseId++;
+                courses.push(courseData);
+                showNotification('เพิ่มข้อมูลรายวิชาสำเร็จ!', 'success');
+            }
+            
+            renderCourses();
+            renderCourseBoxes();
+            closeCourseModal();
+        });
+
+        function showTimeSettings() {
+            const container = document.getElementById('timeSettings');
+            container.innerHTML = '';
+            
+            periods.forEach(period => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-4 p-3 border border-gray-200 rounded';
+                div.innerHTML = `
+                    <label class="w-16 font-medium">คาบ ${period.period}:</label>
+                    <input type="time" value="${period.start}" class="border border-gray-300 rounded px-2 py-1" data-period="${period.period}" data-type="start">
+                    <span>ถึง</span>
+                    <input type="time" value="${period.end}" class="border border-gray-300 rounded px-2 py-1" data-period="${period.period}" data-type="end">
+                `;
+                container.appendChild(div);
+            });
+            
+            document.getElementById('timeModal').classList.remove('hidden');
+            document.getElementById('timeModal').classList.add('flex');
+        }
+
+        function saveTimeSettings() {
+            const inputs = document.querySelectorAll('#timeSettings input[type="time"]');
+            
+            inputs.forEach(input => {
+                const periodNum = parseInt(input.dataset.period);
+                const type = input.dataset.type;
+                const period = periods.find(p => p.period === periodNum);
+                
+                if (period) {
+                    period[type] = input.value;
+                }
+            });
+            
+            periods.forEach(period => {
+                const header = document.querySelector(`.period-header[data-period="${period.period}"]`);
+                if (header) {
+                    header.innerHTML = `คาบ ${period.period}<br><span class="text-sm font-normal">${period.start}-${period.end}</span>`;
+                }
+            });
+            
+            closeTimeModal();
+            showNotification('บันทึกการตั้งค่าเวลาแล้ว', 'success');
+        }
+
+        function closeTimeModal() {
+            document.getElementById('timeModal').classList.add('hidden');
+            document.getElementById('timeModal').classList.remove('flex');
+        }
+
+        function showConfirmModal(message, onConfirm) {
+            document.getElementById('confirmMessage').textContent = message;
+            document.getElementById('confirmYes').onclick = () => {
+                onConfirm();
+                closeConfirmModal();
+            };
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmModal').classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            document.getElementById('confirmModal').classList.remove('flex');
+        }
+
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            const text = document.getElementById('notificationText');
+            
+            text.textContent = message;
+            notification.className = `notification ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} text-white px-6 py-3 rounded-lg shadow-lg`;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
